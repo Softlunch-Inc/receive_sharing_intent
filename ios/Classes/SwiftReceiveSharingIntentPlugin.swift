@@ -129,6 +129,8 @@ public class SwiftReceiveSharingIntentPlugin: NSObject, FlutterPlugin, FlutterSt
                     thumbnail: getAbsolutePath(for: $0.thumbnail),
                     duration: $0.duration,
                     message: message,
+                    originalCreatedAtMs: $0.originalCreatedAtMs,
+                    originalModifiedAtMs: $0.originalModifiedAtMs,
                     type: $0.type
                 )
             }
@@ -209,6 +211,8 @@ public class SharedMediaFile: Codable {
     var thumbnail: String? // video thumbnail
     var duration: Double? // video duration in milliseconds
     var message: String? // post message
+    var originalCreatedAtMs: Double?
+    var originalModifiedAtMs: Double?
     var type: SharedMediaType
     
     
@@ -218,12 +222,16 @@ public class SharedMediaFile: Codable {
         thumbnail: String? = nil,
         duration: Double? = nil,
         message: String?=nil,
+        originalCreatedAtMs: Double? = nil,
+        originalModifiedAtMs: Double? = nil,
         type: SharedMediaType) {
             self.path = path
             self.mimeType = mimeType
             self.thumbnail = thumbnail
             self.duration = duration
             self.message = message
+            self.originalCreatedAtMs = originalCreatedAtMs
+            self.originalModifiedAtMs = originalModifiedAtMs
             self.type = type
         }
 }

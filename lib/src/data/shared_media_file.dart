@@ -21,6 +21,12 @@ class SharedMediaFile {
   /// Post message iOS ONLY
   final String? message;
 
+  /// 원본 파일의 생성(추가) 시각 epoch millis
+  final int? originalCreatedAtMs;
+
+  /// 원본 파일의 수정 시각 epoch millis
+  final int? originalModifiedAtMs;
+
   SharedMediaFile({
     required this.path,
     required this.type,
@@ -28,6 +34,8 @@ class SharedMediaFile {
     this.duration,
     this.mimeType,
     this.message,
+    this.originalCreatedAtMs,
+    this.originalModifiedAtMs,
   });
 
   SharedMediaFile.fromMap(Map<String, dynamic> json)
@@ -36,7 +44,17 @@ class SharedMediaFile {
         duration = json['duration'],
         type = SharedMediaType.fromValue(json['type']),
         mimeType = json['mimeType'],
-        message = json['message'];
+        message = json['message'],
+        originalCreatedAtMs = (json['originalCreatedAtMs'] as num?)?.toInt(),
+        originalModifiedAtMs = (json['originalModifiedAtMs'] as num?)?.toInt();
+
+  DateTime? get originalCreatedAt => originalCreatedAtMs != null
+      ? DateTime.fromMillisecondsSinceEpoch(originalCreatedAtMs!)
+      : null;
+
+  DateTime? get originalModifiedAt => originalModifiedAtMs != null
+      ? DateTime.fromMillisecondsSinceEpoch(originalModifiedAtMs!)
+      : null;
 
   Map<String, dynamic> toMap() {
     return {
@@ -46,6 +64,8 @@ class SharedMediaFile {
       'type': type.value,
       'mimeType': mimeType,
       'message': message,
+      'originalCreatedAtMs': originalCreatedAtMs,
+      'originalModifiedAtMs': originalModifiedAtMs,
     };
   }
 }

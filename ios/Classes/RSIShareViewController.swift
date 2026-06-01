@@ -148,6 +148,7 @@ open class RSIShareViewController: SLComposeServiceViewController {
     private func handleMedia(forFile url: URL, type: SharedMediaType, index: Int, content: NSExtensionItem) {
         let fileName = getFileName(from: url, type: type)
         let newPath = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId)!.appendingPathComponent(fileName)
+        let (originalCreatedAtMs, originalModifiedAtMs) = getOriginalTimestamps(for: url)
         
         if copyFile(at: url, to: newPath) {
             // The path should be decoded because Flutter is not expecting url encoded file names
@@ -161,6 +162,8 @@ open class RSIShareViewController: SLComposeServiceViewController {
                         mimeType: url.mimeType(),
                         thumbnail: thumbnailPathDecoded,
                         duration: videoInfo.duration,
+                        originalCreatedAtMs: originalCreatedAtMs,
+                        originalModifiedAtMs: originalModifiedAtMs,
                         type: type
                     ))
                 }
@@ -168,6 +171,8 @@ open class RSIShareViewController: SLComposeServiceViewController {
                 sharedMedia.append(SharedMediaFile(
                     path: newPathDecoded,
                     mimeType: url.mimeType(),
+                    originalCreatedAtMs: originalCreatedAtMs,
+                    originalModifiedAtMs: originalModifiedAtMs,
                     type: type
                 ))
             }
@@ -177,6 +182,17 @@ open class RSIShareViewController: SLComposeServiceViewController {
             if shouldAutoRedirect() {
                 saveAndRedirect()
             }
+        }
+    }
+
+    private func getOriginalTimestamps(for url: URL) -> (Double?, Double?) {
+        do {
+            let values = try url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+            let createdAtMs = values.creationDate.map { $0.timeIntervalSince1970 * 1000.0 }
+            let modifiedAtMs = values.contentModificationDate.map { $0.timeIntervalSince1970 * 1000.0 }
+            return (createdAtMs, modifiedAtMs)
+        } catch {
+            return (nil, nil)
         }
     }
     
