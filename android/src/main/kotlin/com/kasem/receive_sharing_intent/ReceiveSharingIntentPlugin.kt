@@ -9,6 +9,7 @@ import android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
 import android.net.Uri
 import android.os.Parcelable
 import android.os.Build
+import android.provider.MediaStore
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -138,6 +139,7 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
 
     // content can only be uri or string
     private fun toJsonObject(uri: Uri?, text: String?, mimeType: String?): JSONObject? {
+        val mediaDateInfo = uri?.let { getMediaDateInfo(it) }
         val path = uri?.let { FileDirectory.getAbsolutePath(applicationContext, it) }
         val mType = mimeType ?: path?.let { URLConnection.guessContentTypeFromName(path) }
         val type = MediaType.fromMimeType(mType)
@@ -149,6 +151,44 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
                 .put("mimeType", mType)
                 .put("thumbnail", thumbnail)
                 .put("duration", duration)
+                .put("originalCreatedAtMs", mediaDateInfo?.createdAtMs)
+                .put("originalModifiedAtMs", mediaDateInfo?.modifiedAtMs)
+    }
+
+    private fun getMediaDateInfo(uri: Uri): MediaDateInfo {
+        val projection = arrayOf(
+                MediaStore.MediaColumns.DATE_ADDED,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                MediaStore.Images.Media.DATE_TAKEN
+        )
+
+        var createdAtMs: Long? = null
+        var modifiedAtMs: Long? = null
+
+        try {
+            applicationContext.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val dateTakenMs = cursor.getLongOrNull(MediaStore.Images.Media.DATE_TAKEN)
+                    val dateAddedSeconds = cursor.getLongOrNull(MediaStore.MediaColumns.DATE_ADDED)
+                    val dateModifiedSeconds = cursor.getLongOrNull(MediaStore.MediaColumns.DATE_MODIFIED)
+
+                    createdAtMs = dateTakenMs ?: dateAddedSeconds?.let { it * 1000 }
+                    modifiedAtMs = dateModifiedSeconds?.let { it * 1000 }
+                }
+            }
+        } catch (exception: Exception) {
+            // 일부 ContentProvider는 MediaStore 날짜 컬럼 조회를 지원하지 않습니다.
+        }
+
+        return MediaDateInfo(createdAtMs, modifiedAtMs)
+    }
+
+    private fun android.database.Cursor.getLongOrNull(columnName: String): Long? {
+        val columnIndex = getColumnIndex(columnName)
+        if (columnIndex < 0 || isNull(columnIndex)) return null
+
+        val value = getLong(columnIndex)
+        return value.takeIf { it > 0L }
     }
 
     // Get video thumbnail and duration.
@@ -167,6 +207,11 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
         bitmap.recycle()
         return Pair(targetFile.path, duration)
     }
+
+    data class MediaDateInfo(
+            val createdAtMs: Long?,
+            val modifiedAtMs: Long?
+    )
 
     enum class MediaType(val value: String) {
         IMAGE("image"), VIDEO("video"), TEXT("text"), FILE("file"), URL("url");
