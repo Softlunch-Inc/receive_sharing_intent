@@ -39,10 +39,21 @@ public class SwiftReceiveSharingIntentPlugin: NSObject, FlutterPlugin, FlutterSt
         case "reset":
             self.initialMedia = nil
             self.latestMedia = nil
+            self.clearStoredSharePayload()
             result(nil)
         default:
             result(FlutterMethodNotImplemented)
         }
+    }
+
+    // The share extension stores its payload in the app group. Clear that
+    // persistent source together with the in-memory callback so it is one-shot.
+    private func clearStoredSharePayload() {
+        let appGroupId = Bundle.main.object(forInfoDictionaryKey: kAppGroupIdKey) as? String
+        let defaultGroupId = "group.\(Bundle.main.bundleIdentifier!)"
+        let userDefaults = UserDefaults(suiteName: appGroupId ?? defaultGroupId)
+        userDefaults?.removeObject(forKey: kUserDefaultsKey)
+        userDefaults?.removeObject(forKey: kUserDefaultsMessageKey)
     }
     
     // By Adding bundle id to prefix, we'll ensure that the correct application will be opened

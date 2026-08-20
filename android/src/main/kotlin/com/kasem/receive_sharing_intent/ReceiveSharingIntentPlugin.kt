@@ -74,6 +74,7 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
             "reset" -> {
                 initialMedia = null
                 latestMedia = null
+                clearConsumedShareIntent()
                 result.success(null)
             }
 
@@ -82,6 +83,10 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
     }
 
     private fun handleIntent(intent: Intent, initial: Boolean) {
+        if (initial && isRestoredShareIntent(intent)) {
+            return
+        }
+
         when {
             // Sharing or opening media (image, video, text, file)
             intent.type != null && (
@@ -106,6 +111,32 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
                 latestMedia = value
                 eventSinkMedia?.success(latestMedia?.toString())
             }
+        }
+    }
+
+    // Android can restore an Activity with the ACTION_SEND intent that originally
+    // created its task. Reprocessing that historical intent opens the old share
+    // again when the app is launched from recents or a notification.
+    private fun isRestoredShareIntent(intent: Intent): Boolean {
+        val isShareIntent = intent.action == Intent.ACTION_SEND
+                || intent.action == Intent.ACTION_SEND_MULTIPLE
+        val launchedFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        return isShareIntent && launchedFromHistory
+    }
+
+    // Reset must consume the Activity intent as well as the plugin's in-memory
+    // payload so a later Flutter engine attachment cannot parse it again.
+    private fun clearConsumedShareIntent() {
+        val activity = binding?.activity ?: return
+        val currentIntent = activity.intent ?: return
+        if (currentIntent.action != Intent.ACTION_SEND
+                && currentIntent.action != Intent.ACTION_SEND_MULTIPLE) {
+            return
+        }
+
+        activity.intent = Intent(Intent.ACTION_MAIN).apply {
+            setClass(activity, activity.javaClass)
+            addCategory(Intent.CATEGORY_LAUNCHER)
         }
     }
 
